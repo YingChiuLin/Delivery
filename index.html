@@ -321,7 +321,7 @@
             }
         }
 
-        // 離島地址驗證攔截
+        // 離島地址驗證攔截 (僅攔截縣市與主要島嶼)
         const offshoreKeywords = ['澎湖', '金門', '馬祖', '連江', '綠島', '蘭嶼', '琉球'];
         if (offshoreKeywords.some(keyword => recipient.address.includes(keyword))) {
             setSubmitError('抱歉，因物流配送風險較大，目前暫不提供離島配送服務。');
