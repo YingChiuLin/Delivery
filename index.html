@@ -16,6 +16,15 @@
     ::-webkit-scrollbar-track { background: #fcf8f2; }
     ::-webkit-scrollbar-thumb { background: #fdba74; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #fb923c; }
+    
+    /* 自訂彈出動畫 */
+    @keyframes fadeInScale {
+      0% { opacity: 0; transform: scale(0.95); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in {
+      animation: fadeInScale 0.2s ease-out forwards;
+    }
   </style>
 </head>
 <body class="bg-[#fcf8f2]">
@@ -23,7 +32,7 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect, useMemo } = React;
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     const IconUser = () => <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20" height="20"><path strokeLinecap="round" strokeLinejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"></path></svg>;
     const IconCalendar = () => <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20" height="20"><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>;
@@ -35,6 +44,7 @@
     const IconPlus = () => <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="16" height="16"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"></path></svg>;
     const IconMinus = () => <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="16" height="16"><path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4"></path></svg>;
     const IconCheck = () => <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="64" height="64"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>;
+    const IconRefresh = () => <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20" height="20"><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>;
 
     const PRODUCTS = [
       { id: 'box6', name: '6入禮盒', price: 330, desc: '精緻小巧，適合獨享', image: './images/6.jpg' },
@@ -59,6 +69,7 @@
     };
     const VALID_DATES = generateValidDates();
 
+    // ⚠️ 請確認這是您最新部署的 Google Apps Script 網址
     const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyDm3Y-dX6gaTxJUIgU2p_P-3-O7_fvQfdI3PvAR2IrlagUQrnGBikOvDqUt1Cb-IkNSA/exec';
 
     const calculateShipping = (totalBoxes) => {
@@ -70,49 +81,114 @@
     };
 
     function OrderForm() {
+      // 訂購人與收件人狀態
       const [customer, setCustomer] = useState({ name: '', phone: '09', phoneType: 'mobile', email: '' });
       const [recipient, setRecipient] = useState({ name: '', phone: '09', phoneType: 'mobile', address: '' });
       const [sameAsCustomer, setSameAsCustomer] = useState(false);
       const [selectedDate, setSelectedDate] = useState('');
       
+      // 購物車與庫存狀態
       const [cart, setCart] = useState({ box6: 0, box9: 0, box12: 0 });
       const [remainingStock, setRemainingStock] = useState(null); 
       const [isFetchingStock, setIsFetchingStock] = useState(false);
       const [stockWarning, setStockWarning] = useState('');
       
-      const [modalMessage, setModalMessage] = useState(''); // 自定義提示框訊息
+      // 自定義提示框訊息
+      const [modalMessage, setModalMessage] = useState(''); 
       
+      // 付款與備註狀態
       const [paymentMethod, setPaymentMethod] = useState('transfer'); 
       const [payment, setPayment] = useState({ date: '', last5: '' });
       const [notes, setNotes] = useState('');
 
+      // 防機器人驗證碼狀態
+      const [captcha, setCaptcha] = useState({ result: 0, input: '' });
+      const canvasRef = useRef(null);
+
+      // 提交通知狀態
       const [isSubmitted, setIsSubmitted] = useState(false);
       const [isSubmitting, setIsSubmitting] = useState(false);
       const [submitError, setSubmitError] = useState('');
 
+      const generateCaptcha = useCallback(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        
+        // 隨機產生兩個 1~9 的數字
+        const num1 = Math.floor(Math.random() * 9) + 1;
+        const num2 = Math.floor(Math.random() * 9) + 1;
+        const result = num1 + num2;
+        
+        setCaptcha(prev => ({ ...prev, result, input: '' }));
+
+        // 清空畫布並填上背景色
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#fdf8f4';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 畫幾條隨機的干擾線條 (防機器人辨識)
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+          ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+          ctx.strokeStyle = `rgba(${Math.floor(Math.random() * 255)}, 100, 100, 0.4)`;
+          ctx.lineWidth = Math.random() * 2;
+          ctx.stroke();
+        }
+
+        // 將數學題目畫上去，加入一點隨機旋轉角度
+        ctx.font = 'bold 24px "Helvetica Neue", Arial, sans-serif';
+        ctx.fillStyle = '#ea580c'; // 橘色
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        
+        const angle = (Math.random() * 0.2) - 0.1;
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(angle);
+        ctx.fillText(`${num1} + ${num2} = ?`, 0, 0);
+        ctx.rotate(-angle);
+        ctx.translate(-canvas.width / 2, -canvas.height / 2);
+      }, []);
+
+      // 網頁載入時產生第一次的驗證碼
+      useEffect(() => {
+        generateCaptcha();
+      }, [generateCaptcha]);
+
+      const fetchStock = async (date) => {
+        if (!date) return;
+        setIsFetchingStock(true);
+        setStockWarning('');
+        try {
+          const response = await fetch(`${GOOGLE_SCRIPT_URL}?date=${encodeURIComponent(date)}`);
+          const data = await response.json();
+          if (data && typeof data.remainingPieces !== 'undefined') {
+            setRemainingStock(data.remainingPieces);
+          }
+        } catch (error) {
+          console.error('Fetch stock error:', error);
+        } finally {
+          setIsFetchingStock(false);
+        }
+      };
+
+      // 監聽日期改變與視窗切換，確保庫存即時同步
       useEffect(() => {
         if (!selectedDate) {
           setRemainingStock(null);
           setCart({ box6: 0, box9: 0, box12: 0 });
           return;
         }
-        const fetchStock = async () => {
-          setIsFetchingStock(true);
-          setStockWarning('');
-          try {
-            const response = await fetch(`${GOOGLE_SCRIPT_URL}?date=${encodeURIComponent(selectedDate)}`);
-            const data = await response.json();
-            if (data && typeof data.remainingPieces !== 'undefined') {
-              setRemainingStock(data.remainingPieces);
-              setCart({ box6: 0, box9: 0, box12: 0 }); 
-            }
-          } catch (error) {
-            console.error('Fetch stock error:', error);
-          } finally {
-            setIsFetchingStock(false);
-          }
-        };
-        fetchStock();
+        
+        // 日期改變時抓取並清空購物車
+        setCart({ box6: 0, box9: 0, box12: 0 });
+        fetchStock(selectedDate);
+
+        // 客人切換視窗回來時自動更新庫存
+        const handleFocus = () => fetchStock(selectedDate);
+        window.addEventListener('focus', handleFocus);
+        return () => window.removeEventListener('focus', handleFocus);
       }, [selectedDate]);
 
       useEffect(() => {
@@ -158,7 +234,7 @@
             if (currentTotalPieces + pieceCount > remainingStock) {
               const msg = `⚠️ 抱歉，已達 ${selectedDate} 的訂購總數上限，請調整數量，謝謝！`;
               setStockWarning(msg);
-              setModalMessage(msg); // 觸發彈出提示框
+              setModalMessage(msg); 
               return prev; 
             }
           }
@@ -166,6 +242,7 @@
         });
       };
 
+      // 點擊被禁用的加號時彈出提示
       const handleDisabledPlusClick = (productName) => {
         if (!selectedDate) {
           setModalMessage('💡 貼心提醒：請先選擇「出貨日期」，才能開始選購商品喔！');
@@ -218,9 +295,16 @@
         e.preventDefault();
         setSubmitError('');
 
+        // 基本驗證
         if (!selectedDate) { setSubmitError('請選擇出貨日期'); return; }
         if (orderSummary.totalBoxes === 0) { setSubmitError('請至少選擇一項商品'); return; }
         
+        if (parseInt(captcha.input) !== captcha.result) {
+            setSubmitError('驗證碼輸入錯誤，請重新計算！');
+            generateCaptcha(); 
+            return;
+        }
+
         if (customer.phoneType === 'mobile') {
             const rawPhone = customer.phone.replace(/\D/g, '');
             if (rawPhone.length !== 10 || !rawPhone.startsWith('09')) {
@@ -237,6 +321,13 @@
             }
         }
 
+        // 離島地址驗證攔截
+        const offshoreKeywords = ['澎湖', '金門', '馬祖', '連江', '綠島', '蘭嶼', '琉球'];
+        if (offshoreKeywords.some(keyword => recipient.address.includes(keyword))) {
+            setSubmitError('抱歉，因物流配送風險較大，目前暫不提供離島配送服務。');
+            return;
+        }
+
         setIsSubmitting(true);
 
         const payload = {
@@ -249,29 +340,58 @@
           paymentLast5: paymentMethod === 'transfer' ? payment.last5 : '', notes
         };
 
-        try {
-          const response = await fetch(GOOGLE_SCRIPT_URL, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-            redirect: 'follow'
-          });
-          const result = await response.json();
-          if (result.result === 'success') {
-            setIsSubmitted(true);
-          } else {
-            setSubmitError(result.message || '發生未知錯誤');
+        // 宣告自動重試函數 (解決 Race Condition 與 Timeout)
+        const sendRequestWithRetry = async (attemptsLeft) => {
+          try {
+            const response = await fetch(GOOGLE_SCRIPT_URL, {
+              method: 'POST',
+              body: JSON.stringify(payload),
+              redirect: 'follow'
+            });
+            const result = await response.json();
+            
+            if (result.result === 'success') {
+              setIsSubmitted(true);
+            } else if (result.result === 'busy') {
+              // 遇到系統繁忙 (Lock Timeout) 啟動背景重排隊
+              if (attemptsLeft > 0) {
+                console.log(`系統繁忙，正在進行自動重試... (剩餘次數: ${attemptsLeft})`);
+                setSubmitError(`目前結帳人數較多，系統自動排隊中... (重試 ${4 - attemptsLeft}/3)`);
+                await new Promise(resolve => setTimeout(resolve, 2500));
+                return sendRequestWithRetry(attemptsLeft - 1);
+              } else {
+                setSubmitError('目前系統極度壅塞，請稍後幾分鐘再重新點擊送出訂單。');
+              }
+            } else {
+              // 其他錯誤 (例如超賣被擋下)
+              setSubmitError(result.message || '發生未知錯誤，請檢查資料後再試。');
+              // 若後端有回傳最新剩餘庫存，立刻同步到畫面上並彈窗提示
+              if (result.remainingPieces !== undefined) {
+                setRemainingStock(result.remainingPieces);
+                setModalMessage(result.message);
+              } else {
+                 fetchStock(selectedDate); // 保險起見，失敗也重拉一次庫存
+              }
+            }
+          } catch (error) {
+            if (attemptsLeft > 0) {
+               await new Promise(resolve => setTimeout(resolve, 2000));
+               return sendRequestWithRetry(attemptsLeft - 1);
+            }
+            setSubmitError('無法連線至伺服器。請檢查網路連線或稍後再試。');
           }
-        } catch (error) {
-          setSubmitError('無法連線至伺服器。請檢查網路連線或稍後再試。');
-        } finally {
-          setIsSubmitting(false);
-        }
+        };
+
+        // 啟動傳送，設定最多重試 3 次
+        await sendRequestWithRetry(3);
+        
+        setIsSubmitting(false); 
       };
 
       if (isSubmitted) {
         return (
           <div className="min-h-screen bg-orange-50 flex items-center justify-center p-4">
-            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full text-center">
+            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full text-center animate-fade-in">
               <div className="text-green-500 flex justify-center mb-4"><IconCheck /></div>
               <h2 className="text-2xl font-bold text-gray-800 mb-2">訂單已送出！</h2>
               <p className="text-gray-600 mb-6">感謝您的預購，我們已收到您的宅配訂單資訊。</p>
@@ -302,6 +422,7 @@
             </div>
           )}
 
+          {/* 網站標頭 (字體放大加粗版) */}
           <header className="bg-orange-500 text-white py-6 shadow-md rounded-b-[2rem]">
             <div className="max-w-2xl mx-auto px-4 text-center">
               <h1 className="text-3xl font-bold tracking-widest mb-1">崧鹿家</h1>
@@ -312,7 +433,7 @@
           <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
             <form onSubmit={handleSubmit} className="space-y-8">
               
-              {}
+              {/* 訂購人資訊區塊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600">
                   <IconUser /> <h2 className="text-lg font-bold">訂購人資訊</h2>
@@ -350,20 +471,29 @@
                 </div>
               </section>
 
-              {}
+              {/* 日期選擇區塊 (加入手動重整按鈕) */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2 text-orange-600"><IconCalendar /> <h2 className="text-lg font-bold">選擇出貨日期 <span className="text-red-500">*</span></h2></div>
-                  {isFetchingStock && <span className="text-orange-500 text-sm font-medium animate-pulse flex items-center gap-1"><span className="w-2 h-2 bg-orange-500 rounded-full animate-ping"></span> 查詢中...</span>}
+                  <div className="flex items-center gap-2 text-orange-600">
+                    <IconCalendar /> <h2 className="text-lg font-bold">選擇出貨日期 <span className="text-red-500">*</span></h2>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {isFetchingStock && <span className="text-orange-500 text-sm font-medium animate-pulse flex items-center gap-1"><span className="w-2 h-2 bg-orange-500 rounded-full animate-ping"></span> 查詢中...</span>}
+                    {selectedDate && !isFetchingStock && (
+                       <button type="button" onClick={() => fetchStock(selectedDate)} className="text-orange-500 hover:text-orange-700 hover:bg-orange-50 p-1 rounded-md transition-colors flex items-center gap-1 text-sm font-medium" title="重整最新庫存">
+                         <IconRefresh />
+                       </button>
+                    )}
+                  </div>
                 </div>
-                <p className="text-xs text-gray-500 mb-3 bg-orange-50 p-2 rounded-lg inline-block">* 宅配期間：8/18 - 9/16 (每週日、一不出貨)</p>
-                <select required value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 bg-white">
+                <p className="text-xs text-gray-500 mb-3 bg-orange-50 p-2 rounded-lg inline-block">* 中秋節期間物流繁忙，黑貓宅配無法保證隔日送達，亦無法指定到貨日期</p>
+                <select required value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 bg-white outline-none">
                   <option value="" disabled>請選擇日期...</option>
                   {VALID_DATES.map(date => <option key={date} value={date}>{date}</option>)}
                 </select>
               </section>
 
-              {}
+              {/* 購物車品項區塊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconCart /> <h2 className="text-lg font-bold">選擇品項數量</h2></div>
                 {stockWarning && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-sm font-medium flex items-start gap-2"><div className="mt-0.5"><IconInfo /></div> <span>{stockWarning}</span></div>}
@@ -394,7 +524,7 @@
                           <button type="button" onClick={() => handleQuantityChange(product.id, -1)} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-600 hover:bg-orange-100 hover:text-orange-600 disabled:opacity-30" disabled={cart[product.id] === 0 || isDateNotSelected}><IconMinus /></button>
                           <span className="w-6 text-center font-bold text-gray-800">{cart[product.id]}</span>
                           
-                          {/* 加號按鈕：如果禁用，點擊時會觸發彈出提示說明 */}
+                          {/* 條件式渲染加號按鈕，綁定防呆彈出框 */}
                           {isDisabled ? (
                             <div onClick={() => handleDisabledPlusClick(product.name)} className="cursor-pointer">
                               <button type="button" className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-300 pointer-events-none" disabled><IconPlus /></button>
@@ -409,7 +539,7 @@
                 </div>
               </section>
 
-              {}
+              {/* 收件人資訊區塊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2 text-orange-600"><IconMapPin /> <h2 className="text-lg font-bold">收件人資訊</h2></div>
@@ -446,22 +576,26 @@
                   </div>
                   <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">地址 <span className="text-red-500">*</span></label>
-                      <input required type="text" name="address" value={recipient.address} onChange={handleInputChange(setRecipient)} className="w-full p-3 border border-gray-200 rounded-xl outline-none" />
+                      <input required type="text" name="address" value={recipient.address} onChange={handleInputChange(setRecipient)} className="w-full p-3 border border-gray-200 rounded-xl outline-none" placeholder="請輸入台灣本島配送地址 (暫不支援離島配送)" />
                   </div>
                 </div>
               </section>
 
-              {}
+              {/* 運費說明 */}
               <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 flex gap-3 text-sm text-gray-700">
                 <div className="text-orange-500 mt-0.5"><IconInfo /></div>
                 <div>
                   <p className="font-bold text-orange-800 mb-1">黑貓宅急便 運費說明</p>
                   <ul className="list-disc list-inside space-y-0.5 ml-1">
-                    <li>1 ~ 2 盒：運費 130 元</li><li>3 ~ 10 盒：運費 200 元</li><li>11 ~ 19 盒：運費 250 元</li><li className="font-semibold text-red-500">20盒以上免運優惠！</li>
+                    <li>1 ~ 2 盒：運費 130 元</li>
+                    <li>3 ~ 10 盒：運費 200 元</li>
+                    <li>11 ~ 19 盒：運費 250 元</li>
+                    <li className="font-semibold text-red-500">20盒以上免運優惠！</li>
                   </ul>
                 </div>
               </div>
 
+              {/* 付款方式區塊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconCreditCard /> <h2 className="text-lg font-bold">付款方式</h2></div>
                 <div className="flex gap-4 mb-6">
@@ -470,19 +604,19 @@
                 </div>
                 
                 {paymentMethod === 'transfer' && (
-                  <div>
-                    <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 mb-4 font-mono text-sm">
+                  <div className="space-y-4">
+                    <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 font-mono text-sm">
                       <p>銀行代碼：<span className="font-bold text-lg">{BANK_INFO.bankCode}</span></p>
                       <p>銀行名稱：{BANK_INFO.bankName}</p>
                       <p>帳號：<span className="font-bold text-lg text-orange-600">{BANK_INFO.account}</span></p>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                      <div><label className="block text-sm font-medium mb-1">預計匯款日 <span className="text-red-500">*</span></label><input required type="date" name="date" value={payment.date} onChange={handleInputChange(setPayment)} className="w-full p-3 border border-gray-200 rounded-xl outline-none" /></div>
+                      <div><label className="block text-sm font-medium mb-1">匯款日期 <span className="text-red-500">*</span></label><input required type="date" name="date" value={payment.date} onChange={handleInputChange(setPayment)} className="w-full p-3 border border-gray-200 rounded-xl outline-none" /></div>
                       <div><label className="block text-sm font-medium mb-1">帳號後五碼 <span className="text-red-500">*</span></label><input required type="text" maxLength={5} name="last5" value={payment.last5} onChange={handleInputChange(setPayment)} className="w-full p-3 border border-gray-200 rounded-xl outline-none" placeholder="12345" /></div>
                     </div>
                   </div>
                 )}
-                
+
                 {paymentMethod === 'cash' && (
                   <div className="space-y-4">
                       <div className="text-sm bg-orange-50 p-4 rounded-xl border border-orange-100 flex items-start gap-2">
@@ -497,12 +631,39 @@
                 )}
               </section>
 
-              {}
+              {/* 備註區塊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconFileText /> <h2 className="text-lg font-bold">備註留言</h2></div>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="如有特殊需求，或需要收據、統編、抬頭，請在此填寫" className="w-full p-3 border border-gray-200 rounded-xl outline-none min-h-[100px]"></textarea>
               </section>
 
+              {/* 防機器人驗證碼區塊 */}
+              <section className="bg-orange-50 p-6 rounded-2xl shadow-sm border border-orange-200">
+                <label className="block text-sm font-bold text-gray-700 mb-3">人類驗證 <span className="text-red-500">*</span></label>
+                <div className="flex items-center gap-3">
+                  <div className="flex-shrink-0 relative cursor-pointer group" onClick={generateCaptcha} title="點擊更換題目">
+                    <canvas ref={canvasRef} width="130" height="48" className="border border-orange-300 rounded-xl bg-white shadow-inner"></canvas>
+                    <div className="absolute inset-0 bg-black/5 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <IconRefresh className="text-gray-600" />
+                    </div>
+                  </div>
+                  <button type="button" onClick={generateCaptcha} className="text-orange-400 hover:text-orange-600 p-2 hidden sm:block" title="換一題">
+                    <IconRefresh />
+                  </button>
+                  <input 
+                    required 
+                    type="tel" 
+                    maxLength="2"
+                    value={captcha.input} 
+                    onChange={(e) => setCaptcha(prev => ({...prev, input: e.target.value.replace(/\D/g, '')}))} 
+                    placeholder="請輸入答案" 
+                    className="w-full p-3 border border-orange-200 rounded-xl outline-none focus:ring-2 focus:ring-orange-400 bg-white font-bold text-lg text-center" 
+                  />
+                </div>
+                <p className="text-xs text-orange-600 mt-2 opacity-80">* 為了防止惡意佔用名額，請計算左側圖片中的數字並填入答案，點擊圖片可更換題目。</p>
+              </section>
+
+              {/* 總結與送出按鈕 */}
               <div className="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10 md:relative md:bg-transparent md:border-t-0 md:shadow-none md:p-0">
                 <div className="max-w-2xl mx-auto md:bg-white md:p-6 md:rounded-2xl md:border md:border-orange-100">
                   {submitError && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-center font-medium text-sm">{submitError}</div>}
@@ -511,7 +672,7 @@
                     <div className="flex justify-between text-gray-600"><span>運費</span><span>NT$ {orderSummary.shippingFee.toLocaleString()}</span></div>
                     <div className="flex justify-between items-end border-t border-gray-100 pt-3 mt-3"><span className="font-bold text-gray-800 text-lg">總金額</span><span className="font-bold text-2xl text-orange-600">NT$ {orderSummary.total.toLocaleString()}</span></div>
                   </div>
-                  <button type="submit" disabled={isSubmitting} className={`w-full text-white font-bold text-lg py-4 rounded-xl transition-all ${isSubmitting ? 'bg-gray-400' : 'bg-orange-500 hover:bg-orange-600'}`}>{isSubmitting ? '訂單處理中...' : '確認送出訂單'}</button>
+                  <button type="submit" disabled={isSubmitting} className={`w-full text-white font-bold text-lg py-4 rounded-xl transition-all ${isSubmitting ? 'bg-gray-400' : 'bg-orange-500 hover:bg-orange-600 shadow-md hover:shadow-lg'}`}>{isSubmitting ? '訂單處理中...' : '確認送出訂單'}</button>
                 </div>
               </div>
             </form>
