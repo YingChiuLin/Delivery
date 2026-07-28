@@ -73,8 +73,8 @@
     };
     const VALID_DATES = generateValidDates();
 
-    // ⚠️ 請確認這是您最新部署的 Google Apps Script 網址
-    const GOOGLE_SCRIPT_URL = 'https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnTgVCnL5d_au9MYewMgZDhbSLshcBifTnYOv32EGJ6fqENubxaIsFjBlgX9KG-VVTwfpUFGJJP8FDUAvaF602i41PfmypOhONwdPPw8bNgA8ZFmMuvEbdk8ueD1Q1hZHXgrbgeD17qm6nkLy2LUMaPC1-A2l-qasIwY8jC34-mQJzq1BHTUCxQ_WIcmXKa18c9KWqI_C-M51du15_e6br39gLJOCLxQM-Q-Tvi_uGOZiDShVRcZH0RcoSzGeh7yk9KZiacFUjhC6ssUeklMA4u5eWF4Qw&lib=M7Imn5xqFouGy2BpjGkhAYeJH6FFfgVex';
+    // ⚠️ 這裡請務必填入您最新部署的 Google Apps Script 網址 ⚠️
+    const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwGj9WG1iMFWDINzwONDkIbtofm6sCEACpwpVLcfchzalExVs59nuYkFGiYD9P64frX9Q/exec';
 
     function OrderForm() {
       // 時間狀態管理 (checking = 檢查中, before = 未開始, open = 開放中, closed = 已結束)
@@ -430,7 +430,7 @@
       }
 
       return (
-        <div className="pb-56 md:pb-12">
+        <div className="pb-12">
           {modalMessage && (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
               <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center transform transition-all">
@@ -688,17 +688,15 @@
                 <p className="text-xs text-orange-600 mt-2 opacity-80">* 為了防止惡意佔用名額，請計算左側圖片中的數字並填入答案，點擊圖片可更換題目。</p>
               </section>
 
-              {/* 總結 */}
-              <div className="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10 md:relative md:bg-transparent md:border-t-0 md:shadow-none md:p-0">
-                <div className="max-w-2xl mx-auto md:bg-white md:p-6 md:rounded-2xl md:border md:border-orange-100">
-                  {submitError && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-center font-medium text-sm">{submitError}</div>}
-                  <div className="space-y-2 mb-4">
-                    <div className="flex justify-between text-gray-600"><span>商品小計 ({orderSummary.totalBoxes}盒)</span><span>NT$ {orderSummary.subtotal.toLocaleString()}</span></div>
-                    <div className="flex justify-between text-gray-600"><span>運費</span><span>NT$ {orderSummary.shippingFee.toLocaleString()}</span></div>
-                    <div className="flex justify-between items-end border-t border-gray-100 pt-3 mt-3"><span className="font-bold text-gray-800 text-lg">總金額</span><span className="font-bold text-2xl text-orange-600">NT$ {orderSummary.total.toLocaleString()}</span></div>
-                  </div>
-                  <button type="submit" disabled={isSubmitting} className={`w-full text-white font-bold text-lg py-4 rounded-xl transition-all ${isSubmitting ? 'bg-gray-400' : 'bg-orange-500 hover:bg-orange-600 shadow-md hover:shadow-lg'}`}>{isSubmitting ? '訂單處理中...' : '確認送出訂單'}</button>
+              {/* 總結 (取消手機版固定置底) */}
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100 mt-6">
+                {submitError && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-center font-medium text-sm">{submitError}</div>}
+                <div className="space-y-2 mb-4">
+                  <div className="flex justify-between text-gray-600"><span>商品小計 ({orderSummary.totalBoxes}盒)</span><span>NT$ {orderSummary.subtotal.toLocaleString()}</span></div>
+                  <div className="flex justify-between text-gray-600"><span>運費</span><span>NT$ {orderSummary.shippingFee.toLocaleString()}</span></div>
+                  <div className="flex justify-between items-end border-t border-gray-100 pt-3 mt-3"><span className="font-bold text-gray-800 text-lg">總金額</span><span className="font-bold text-2xl text-orange-600">NT$ {orderSummary.total.toLocaleString()}</span></div>
                 </div>
+                <button type="submit" disabled={isSubmitting} className={`w-full text-white font-bold text-lg py-4 rounded-xl transition-all ${isSubmitting ? 'bg-gray-400' : 'bg-orange-500 hover:bg-orange-600 shadow-md hover:shadow-lg'}`}>{isSubmitting ? '訂單處理中...' : '確認送出訂單'}</button>
               </div>
             </form>
           </main>
