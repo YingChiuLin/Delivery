@@ -17,7 +17,6 @@
     ::-webkit-scrollbar-thumb { background: #fdba74; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #fb923c; }
     
-    /* 自訂彈出動畫 */
     @keyframes fadeInScale {
       0% { opacity: 0; transform: scale(0.95); }
       100% { opacity: 1; transform: scale(1); }
@@ -49,38 +48,38 @@
     const PRODUCTS = [
       { id: 'box6', name: '6入禮盒', price: 330, desc: '精緻小巧，適合獨享', image: './images/6.jpg' },
       { id: 'box9', name: '9入禮盒', price: 480, desc: '經典包裝，送禮首選', image: './images/9.jpg' },
-      { id: 'box12', name: '12入禮盒', price: 630, desc: '澎湃大方，家族共享', image: './images/12.jpg' },
+      { id: 'box12', name: '12入禮盒', price: 630, desc: '澎湃大方 (※限定以10盒為單位)', image: './images/12.jpg' },
     ];
 
     const BANK_INFO = { bankName: '玉山銀行 新湖分行', bankCode: '808', account: '1263-979-047173' };
 
     const generateValidDates = () => {
-      const dates = [];
-      const start = new Date(2026, 7, 18); 
-      const end = new Date(2026, 8, 16);   
-      for (let d = start; d <= end; d.setDate(d.getDate() + 1)) {
-        const dayOfWeek = d.getDay();
-        if (dayOfWeek !== 0 && dayOfWeek !== 1) { 
-          const days = ['日', '一', '二', '三', '四', '五', '六'];
-          dates.push(`${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} (${days[dayOfWeek]})`);
-        }
-      }
-      return dates;
+      // 指定的精確日期清單 [月份, 日期]
+      const allowedDates = [
+        [8, 11], [8, 12], [8, 13], [8, 14], [8, 15],
+        [8, 18], [8, 19], [8, 20], [8, 21], [8, 22],
+        [8, 25], [8, 26], [8, 27], [8, 28], [8, 29],
+        [9, 1], [9, 2], [9, 3], [9, 4], [9, 5],
+        [9, 7], [9, 8], [9, 9], [9, 10], [9, 11], [9, 12],
+        [9, 14], [9, 15], [9, 16], [9, 17], [9, 18], [9, 19]
+      ];
+      const days = ['日', '一', '二', '三', '四', '五', '六'];
+      
+      return allowedDates.map(([m, d]) => {
+        const dateObj = new Date(2026, m - 1, d);
+        const dayOfWeek = dateObj.getDay();
+        return `2026/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')} (${days[dayOfWeek]})`;
+      });
     };
     const VALID_DATES = generateValidDates();
 
     // ⚠️ 請確認這是您最新部署的 Google Apps Script 網址
     const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyDm3Y-dX6gaTxJUIgU2p_P-3-O7_fvQfdI3PvAR2IrlagUQrnGBikOvDqUt1Cb-IkNSA/exec';
 
-    const calculateShipping = (totalBoxes) => {
-      if (totalBoxes === 0) return 0;
-      if (totalBoxes >= 1 && totalBoxes <= 2) return 130;
-      if (totalBoxes >= 3 && totalBoxes <= 10) return 200;
-      if (totalBoxes >= 11 && totalBoxes <= 19) return 250;
-      return 0; 
-    };
-
     function OrderForm() {
+      // 時間狀態管理 (checking = 檢查中, before = 未開始, open = 開放中, closed = 已結束)
+      const [timeStatus, setTimeStatus] = useState('checking');
+
       // 訂購人與收件人狀態
       const [customer, setCustomer] = useState({ name: '', phone: '09', phoneType: 'mobile', email: '' });
       const [recipient, setRecipient] = useState({ name: '', phone: '09', phoneType: 'mobile', address: '' });
@@ -92,8 +91,6 @@
       const [remainingStock, setRemainingStock] = useState(null); 
       const [isFetchingStock, setIsFetchingStock] = useState(false);
       const [stockWarning, setStockWarning] = useState('');
-      
-      // 自定義提示框訊息
       const [modalMessage, setModalMessage] = useState(''); 
       
       // 付款與備註狀態
@@ -110,24 +107,26 @@
       const [isSubmitting, setIsSubmitting] = useState(false);
       const [submitError, setSubmitError] = useState('');
 
+      // 🕒 測試模式：直接設定為開放中，無須檢查時間
+      useEffect(() => {
+        setTimeStatus('open');
+      }, []);
+
       const generateCaptcha = useCallback(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         
-        // 隨機產生兩個 1~9 的數字
         const num1 = Math.floor(Math.random() * 9) + 1;
         const num2 = Math.floor(Math.random() * 9) + 1;
         const result = num1 + num2;
         
         setCaptcha(prev => ({ ...prev, result, input: '' }));
 
-        // 清空畫布並填上背景色
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#fdf8f4';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // 畫幾條隨機的干擾線條 (防機器人辨識)
         for (let i = 0; i < 6; i++) {
           ctx.beginPath();
           ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
@@ -137,9 +136,8 @@
           ctx.stroke();
         }
 
-        // 將數學題目畫上去，加入一點隨機旋轉角度
         ctx.font = 'bold 24px "Helvetica Neue", Arial, sans-serif';
-        ctx.fillStyle = '#ea580c'; // 橘色
+        ctx.fillStyle = '#ea580c';
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'center';
         
@@ -151,10 +149,12 @@
         ctx.translate(-canvas.width / 2, -canvas.height / 2);
       }, []);
 
-      // 網頁載入時產生第一次的驗證碼
       useEffect(() => {
-        generateCaptcha();
-      }, [generateCaptcha]);
+        if (timeStatus === 'open') {
+          // 確保表單已經成功顯示後，才執行畫圖
+          generateCaptcha();
+        }
+      }, [timeStatus, generateCaptcha]);
 
       const fetchStock = async (date) => {
         if (!date) return;
@@ -173,7 +173,6 @@
         }
       };
 
-      // 監聽日期改變與視窗切換，確保庫存即時同步
       useEffect(() => {
         if (!selectedDate) {
           setRemainingStock(null);
@@ -181,11 +180,9 @@
           return;
         }
         
-        // 日期改變時抓取並清空購物車
         setCart({ box6: 0, box9: 0, box12: 0 });
         fetchStock(selectedDate);
 
-        // 客人切換視窗回來時自動更新庫存
         const handleFocus = () => fetchStock(selectedDate);
         window.addEventListener('focus', handleFocus);
         return () => window.removeEventListener('focus', handleFocus);
@@ -198,6 +195,14 @@
           setRecipient({ name: '', phone: '09', phoneType: 'mobile', address: '' });
         }
       }, [sameAsCustomer, customer.name, customer.phone, customer.phoneType]);
+
+      const calculateShipping = (totalBoxes) => {
+        if (totalBoxes === 0) return 0;
+        if (totalBoxes >= 1 && totalBoxes <= 2) return 130;
+        if (totalBoxes >= 3 && totalBoxes <= 10) return 200;
+        if (totalBoxes >= 11 && totalBoxes <= 19) return 250;
+        return 0; 
+      };
 
       const orderSummary = useMemo(() => {
         let totalBoxes = 0;
@@ -218,16 +223,19 @@
         }
         setStockWarning(''); 
         
+        // 如果是 12 入禮盒，每次增減為 10 盒
+        const actualDelta = id === 'box12' ? delta * 10 : delta;
+
         setCart(prev => {
           const current = prev[id];
-          const next = current + delta;
+          const next = current + actualDelta;
           if (next < 0) return prev;
 
-          if (delta > 0 && remainingStock !== null) {
+          if (actualDelta > 0 && remainingStock !== null) {
             let pieceCount = 0;
             if (id === 'box6') pieceCount = 6;
             if (id === 'box9') pieceCount = 9;
-            if (id === 'box12') pieceCount = 12;
+            if (id === 'box12') pieceCount = 12 * 10; // 增加 10 盒共需 120 顆
 
             const currentTotalPieces = (prev.box6 * 6) + (prev.box9 * 9) + (prev.box12 * 12);
             
@@ -242,7 +250,6 @@
         });
       };
 
-      // 點擊被禁用的加號時彈出提示
       const handleDisabledPlusClick = (productName) => {
         if (!selectedDate) {
           setModalMessage('💡 貼心提醒：請先選擇「出貨日期」，才能開始選購商品喔！');
@@ -295,7 +302,6 @@
         e.preventDefault();
         setSubmitError('');
 
-        // 基本驗證
         if (!selectedDate) { setSubmitError('請選擇出貨日期'); return; }
         if (orderSummary.totalBoxes === 0) { setSubmitError('請至少選擇一項商品'); return; }
         
@@ -321,7 +327,6 @@
             }
         }
 
-        // 離島地址驗證攔截 (僅攔截縣市與主要島嶼)
         const offshoreKeywords = ['澎湖', '金門', '馬祖', '連江', '綠島', '蘭嶼', '琉球'];
         if (offshoreKeywords.some(keyword => recipient.address.includes(keyword))) {
             setSubmitError('抱歉，因物流配送風險較大，目前暫不提供離島配送服務。');
@@ -333,14 +338,11 @@
         const payload = {
           customerName: customer.name, customerPhone: customer.phone, customerEmail: customer.email,
           selectedDate, box6: cart.box6, box9: cart.box9, box12: cart.box12,
-          totalBoxes: orderSummary.totalBoxes, subtotal: orderSummary.subtotal,
-          shippingFee: orderSummary.shippingFee, total: orderSummary.total,
           recipientName: recipient.name, recipientPhone: recipient.phone, recipientAddress: recipient.address,
           paymentMethod, paymentDate: payment.date,
           paymentLast5: paymentMethod === 'transfer' ? payment.last5 : '', notes
         };
 
-        // 宣告自動重試函數 (解決 Race Condition 與 Timeout)
         const sendRequestWithRetry = async (attemptsLeft) => {
           try {
             const response = await fetch(GOOGLE_SCRIPT_URL, {
@@ -353,7 +355,6 @@
             if (result.result === 'success') {
               setIsSubmitted(true);
             } else if (result.result === 'busy') {
-              // 遇到系統繁忙 (Lock Timeout) 啟動背景重排隊
               if (attemptsLeft > 0) {
                 console.log(`系統繁忙，正在進行自動重試... (剩餘次數: ${attemptsLeft})`);
                 setSubmitError(`目前結帳人數較多，系統自動排隊中... (重試 ${4 - attemptsLeft}/3)`);
@@ -363,14 +364,12 @@
                 setSubmitError('目前系統極度壅塞，請稍後幾分鐘再重新點擊送出訂單。');
               }
             } else {
-              // 其他錯誤 (例如超賣被擋下)
               setSubmitError(result.message || '發生未知錯誤，請檢查資料後再試。');
-              // 若後端有回傳最新剩餘庫存，立刻同步到畫面上並彈窗提示
               if (result.remainingPieces !== undefined) {
                 setRemainingStock(result.remainingPieces);
                 setModalMessage(result.message);
               } else {
-                 fetchStock(selectedDate); // 保險起見，失敗也重拉一次庫存
+                 fetchStock(selectedDate);
               }
             }
           } catch (error) {
@@ -382,11 +381,40 @@
           }
         };
 
-        // 啟動傳送，設定最多重試 3 次
         await sendRequestWithRetry(3);
-        
         setIsSubmitting(false); 
       };
+
+      if (timeStatus === 'checking') return null;
+
+      if (timeStatus === 'before') {
+        return (
+          <div className="min-h-screen bg-[#fcf8f2] flex items-center justify-center p-4">
+            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full text-center border-t-4 border-orange-500 animate-fade-in">
+              <div className="w-16 h-16 bg-orange-100 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-4"><IconCalendar /></div>
+              <h2 className="text-2xl font-bold text-gray-800 mb-4">預購尚未開始</h2>
+              <p className="text-gray-600 mb-2">2026崧鹿家中秋預購(宅配專區)開放時間：</p>
+              <div className="bg-orange-50 py-4 px-2 rounded-xl mb-6 border border-orange-100">
+                <p className="text-lg font-bold text-orange-600">8/4 (二) 中午 12:00</p>
+                <p className="text-gray-500 text-sm mt-1">（額滿即止）</p>
+              </div>
+              <p className="text-sm text-gray-500">請設定好鬧鐘，我們到時候見！⏰</p>
+            </div>
+          </div>
+        );
+      }
+
+      if (timeStatus === 'closed') {
+        return (
+          <div className="min-h-screen bg-[#fcf8f2] flex items-center justify-center p-4">
+            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full text-center border-t-4 border-gray-400 animate-fade-in">
+              <h2 className="text-2xl font-bold text-gray-800 mb-4">預購已結束</h2>
+              <p className="text-gray-600 mb-6 leading-relaxed">感謝大家熱烈支持！<br/>本次中秋預購已經順利結單。</p>
+              <p className="text-sm text-gray-500">期待下次為您服務 😊</p>
+            </div>
+          </div>
+        );
+      }
 
       if (isSubmitted) {
         return (
@@ -402,8 +430,7 @@
       }
 
       return (
-        <div className="pb-20">
-          {/* 自定義提示彈出框 (Message Box) */}
+        <div className="pb-56 md:pb-12">
           {modalMessage && (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
               <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center transform transition-all">
@@ -422,7 +449,6 @@
             </div>
           )}
 
-          {/* 網站標頭 (字體放大加粗版) */}
           <header className="bg-orange-500 text-white py-6 shadow-md rounded-b-[2rem]">
             <div className="max-w-2xl mx-auto px-4 text-center">
               <h1 className="text-3xl font-bold tracking-widest mb-1">崧鹿家</h1>
@@ -433,7 +459,7 @@
           <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
             <form onSubmit={handleSubmit} className="space-y-8">
               
-              {/* 訂購人資訊區塊 */}
+              {/* 訂購人資訊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600">
                   <IconUser /> <h2 className="text-lg font-bold">訂購人資訊</h2>
@@ -471,7 +497,7 @@
                 </div>
               </section>
 
-              {/* 日期選擇區塊 (加入手動重整按鈕) */}
+              {/* 日期 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2 text-orange-600">
@@ -493,7 +519,7 @@
                 </select>
               </section>
 
-              {/* 購物車品項區塊 */}
+              {/* 購物車 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconCart /> <h2 className="text-lg font-bold">選擇品項數量</h2></div>
                 {stockWarning && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-sm font-medium flex items-start gap-2"><div className="mt-0.5"><IconInfo /></div> <span>{stockWarning}</span></div>}
@@ -524,7 +550,6 @@
                           <button type="button" onClick={() => handleQuantityChange(product.id, -1)} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-600 hover:bg-orange-100 hover:text-orange-600 disabled:opacity-30" disabled={cart[product.id] === 0 || isDateNotSelected}><IconMinus /></button>
                           <span className="w-6 text-center font-bold text-gray-800">{cart[product.id]}</span>
                           
-                          {/* 條件式渲染加號按鈕，綁定防呆彈出框 */}
                           {isDisabled ? (
                             <div onClick={() => handleDisabledPlusClick(product.name)} className="cursor-pointer">
                               <button type="button" className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-300 pointer-events-none" disabled><IconPlus /></button>
@@ -539,7 +564,7 @@
                 </div>
               </section>
 
-              {/* 收件人資訊區塊 */}
+              {/* 收件人 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2 text-orange-600"><IconMapPin /> <h2 className="text-lg font-bold">收件人資訊</h2></div>
@@ -595,7 +620,7 @@
                 </div>
               </div>
 
-              {/* 付款方式區塊 */}
+              {/* 付款 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconCreditCard /> <h2 className="text-lg font-bold">付款方式</h2></div>
                 <div className="flex gap-4 mb-6">
@@ -631,13 +656,13 @@
                 )}
               </section>
 
-              {/* 備註區塊 */}
+              {/* 備註 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconFileText /> <h2 className="text-lg font-bold">備註留言</h2></div>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="如有特殊需求，或需要收據、統編、抬頭，請在此填寫" className="w-full p-3 border border-gray-200 rounded-xl outline-none min-h-[100px]"></textarea>
               </section>
 
-              {/* 防機器人驗證碼區塊 */}
+              {/* 人類驗證 */}
               <section className="bg-orange-50 p-6 rounded-2xl shadow-sm border border-orange-200">
                 <label className="block text-sm font-bold text-gray-700 mb-3">人類驗證 <span className="text-red-500">*</span></label>
                 <div className="flex items-center gap-3">
@@ -663,7 +688,7 @@
                 <p className="text-xs text-orange-600 mt-2 opacity-80">* 為了防止惡意佔用名額，請計算左側圖片中的數字並填入答案，點擊圖片可更換題目。</p>
               </section>
 
-              {/* 總結與送出按鈕 */}
+              {/* 總結 */}
               <div className="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10 md:relative md:bg-transparent md:border-t-0 md:shadow-none md:p-0">
                 <div className="max-w-2xl mx-auto md:bg-white md:p-6 md:rounded-2xl md:border md:border-orange-100">
                   {submitError && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-center font-medium text-sm">{submitError}</div>}
