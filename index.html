@@ -54,7 +54,6 @@
     const BANK_INFO = { bankName: '玉山銀行 新湖分行', bankCode: '808', account: '1263-979-047173' };
 
     const generateValidDates = () => {
-      // 指定的精確日期清單 [月份, 日期]
       const allowedDates = [
         [8, 11], [8, 12], [8, 13], [8, 14], [8, 15],
         [8, 18], [8, 19], [8, 20], [8, 21], [8, 22],
@@ -77,37 +76,30 @@
     const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwGj9WG1iMFWDINzwONDkIbtofm6sCEACpwpVLcfchzalExVs59nuYkFGiYD9P64frX9Q/exec';
 
     function OrderForm() {
-      // 時間狀態管理 (checking = 檢查中, before = 未開始, open = 開放中, closed = 已結束)
       const [timeStatus, setTimeStatus] = useState('checking');
-
-      // 訂購人與收件人狀態
       const [customer, setCustomer] = useState({ name: '', phone: '09', phoneType: 'mobile', email: '' });
       const [recipient, setRecipient] = useState({ name: '', phone: '09', phoneType: 'mobile', address: '' });
       const [sameAsCustomer, setSameAsCustomer] = useState(false);
       const [selectedDate, setSelectedDate] = useState('');
       
-      // 購物車與庫存狀態
       const [cart, setCart] = useState({ box6: 0, box9: 0, box12: 0 });
       const [remainingStock, setRemainingStock] = useState(null); 
       const [isFetchingStock, setIsFetchingStock] = useState(false);
       const [stockWarning, setStockWarning] = useState('');
       const [modalMessage, setModalMessage] = useState(''); 
       
-      // 付款與備註狀態
       const [paymentMethod, setPaymentMethod] = useState('transfer'); 
       const [payment, setPayment] = useState({ date: '', last5: '' });
       const [notes, setNotes] = useState('');
 
-      // 防機器人驗證碼狀態
       const [captcha, setCaptcha] = useState({ result: 0, input: '' });
       const canvasRef = useRef(null);
 
-      // 提交通知狀態
       const [isSubmitted, setIsSubmitted] = useState(false);
       const [isSubmitting, setIsSubmitting] = useState(false);
       const [submitError, setSubmitError] = useState('');
 
-      // 🕒 測試模式：直接設定為開放中，無須檢查時間
+      // 🕒 測試模式：直接設定為開放中
       useEffect(() => {
         setTimeStatus('open');
       }, []);
@@ -151,7 +143,6 @@
 
       useEffect(() => {
         if (timeStatus === 'open') {
-          // 確保表單已經成功顯示後，才執行畫圖
           generateCaptcha();
         }
       }, [timeStatus, generateCaptcha]);
@@ -223,7 +214,6 @@
         }
         setStockWarning(''); 
         
-        // 如果是 12 入禮盒，每次增減為 10 盒
         const actualDelta = id === 'box12' ? delta * 10 : delta;
 
         setCart(prev => {
@@ -235,7 +225,7 @@
             let pieceCount = 0;
             if (id === 'box6') pieceCount = 6;
             if (id === 'box9') pieceCount = 9;
-            if (id === 'box12') pieceCount = 12 * 10; // 增加 10 盒共需 120 顆
+            if (id === 'box12') pieceCount = 12 * 10; 
 
             const currentTotalPieces = (prev.box6 * 6) + (prev.box9 * 9) + (prev.box12 * 12);
             
@@ -327,7 +317,7 @@
             }
         }
 
-        const offshoreKeywords = ['澎湖縣', '金門縣', '馬祖', '釣魚台', '連江縣', '綠島', '蘭嶼', '琉球鄉'];
+        const offshoreKeywords = ['澎湖', '金門', '馬祖', '連江', '綠島', '蘭嶼', '琉球'];
         if (offshoreKeywords.some(keyword => recipient.address.includes(keyword))) {
             setSubmitError('抱歉，因物流配送風險較大，目前暫不提供離島配送服務。');
             return;
@@ -356,7 +346,6 @@
               setIsSubmitted(true);
             } else if (result.result === 'busy') {
               if (attemptsLeft > 0) {
-                console.log(`系統繁忙，正在進行自動重試... (剩餘次數: ${attemptsLeft})`);
                 setSubmitError(`目前結帳人數較多，系統自動排隊中... (重試 ${4 - attemptsLeft}/3)`);
                 await new Promise(resolve => setTimeout(resolve, 2500));
                 return sendRequestWithRetry(attemptsLeft - 1);
@@ -497,7 +486,7 @@
                 </div>
               </section>
 
-              {/* 日期 */}
+              {/* 日期選擇 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2 text-orange-600">
@@ -519,7 +508,7 @@
                 </select>
               </section>
 
-              {/* 購物車 */}
+              {/* 購物車區塊 */}
               <section className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100">
                 <div className="flex items-center gap-2 mb-4 text-orange-600"><IconCart /> <h2 className="text-lg font-bold">選擇品項數量</h2></div>
                 {stockWarning && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-sm font-medium flex items-start gap-2"><div className="mt-0.5"><IconInfo /></div> <span>{stockWarning}</span></div>}
@@ -688,7 +677,7 @@
                 <p className="text-xs text-orange-600 mt-2 opacity-80">* 為了防止惡意佔用名額，請計算左側圖片中的數字並填入答案，點擊圖片可更換題目。</p>
               </section>
 
-              {/* 總結 (取消手機版固定置底) */}
+              {/* 總結 */}
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-orange-100 mt-6">
                 {submitError && <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-xl border border-red-200 text-center font-medium text-sm">{submitError}</div>}
                 <div className="space-y-2 mb-4">
