@@ -327,7 +327,7 @@
             }
         }
 
-        const offshoreKeywords = ['澎湖', '金門', '馬祖', '連江', '綠島', '蘭嶼', '琉球'];
+        const offshoreKeywords = ['澎湖縣', '金門縣', '馬祖', '釣魚台', '連江縣', '綠島', '蘭嶼', '琉球鄉'];
         if (offshoreKeywords.some(keyword => recipient.address.includes(keyword))) {
             setSubmitError('抱歉，因物流配送風險較大，目前暫不提供離島配送服務。');
             return;
