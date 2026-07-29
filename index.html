@@ -99,10 +99,30 @@
       const [isSubmitting, setIsSubmitting] = useState(false);
       const [submitError, setSubmitError] = useState('');
 
-      // 🕒 測試模式：直接設定為開放中
+      // 🕒 預購開放時間設定：2026/08/04 12:00
       useEffect(() => {
-        setTimeStatus('open');
-      }, []);
+        const checkTime = () => {
+          const now = new Date();
+          // 注意：JavaScript 的月份是從 0 開始算的！所以 8月 要寫 7
+          const openTime = new Date(2026, 7, 4, 12, 0, 0); 
+          
+          if (now < openTime) {
+            setTimeStatus('before');
+          } else {
+            setTimeStatus('open');
+          }
+        };
+
+        checkTime();
+        // 如果還沒開始，每秒檢查一次時間
+        const interval = setInterval(() => {
+           if (timeStatus === 'before') {
+               checkTime();
+           }
+        }, 1000);
+
+        return () => clearInterval(interval);
+      }, [timeStatus]);
 
       const generateCaptcha = useCallback(() => {
         const canvas = canvasRef.current;
@@ -143,6 +163,7 @@
 
       useEffect(() => {
         if (timeStatus === 'open') {
+          // 確保表單已經成功顯示後，才執行畫圖
           generateCaptcha();
         }
       }, [timeStatus, generateCaptcha]);
@@ -515,7 +536,7 @@
                 
                 <div className="space-y-4">
                   {PRODUCTS.map(product => {
-                    let pieceCount = product.id === 'box6' ? 6 : product.id === 'box9' ? 9 : 12;
+                    let pieceCount = product.id === 'box6' ? 6 : product.id === 'box9' ? 9 : 12 * 10;
                     const currentTotalPieces = (cart.box6 * 6) + (cart.box9 * 9) + (cart.box12 * 12);
                     const willExceed = remainingStock !== null && (currentTotalPieces + pieceCount > remainingStock);
                     const isSoldOut = remainingStock !== null && remainingStock < 6; 
